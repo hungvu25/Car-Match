@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6216f19af2c039d43adacb46fcd21a3f, type: 3}
+  m_Name: Level05_Combined
+  m_EditorClassIdentifier: Assembly-CSharp::CarMatch.LevelData
+  order: 5
+  title: "Màn 5 - Phối hợp hai bẫy"
+  instruction: "Mở đường để hộp ? lộ màu. Cân chỗ trong khay trước khi lấy xe ở cửa cổng; cổng còn xe thì chưa thắng."
+  width: 4
+  height: 5
+  cars:
+  - color: 1
+    cell: {x: 0, y: 1}
+    hidden: 0
+  - color: 2
+    cell: {x: 1, y: 1}
+    hidden: 0
+  - color: 0
+    cell: {x: 2, y: 1}
+    hidden: 0
+  - color: 3
+    cell: {x: 3, y: 1}
+    hidden: 0
+  - color: 0
+    cell: {x: 0, y: 2}
+    hidden: 1
+  - color: 2
+    cell: {x: 1, y: 4}
+    hidden: 1
+  - color: 3
+    cell: {x: 2, y: 2}
+    hidden: 1
+  - color: 1
+    cell: {x: 3, y: 2}
+    hidden: 1
+  - color: 3
+    cell: {x: 0, y: 3}
+    hidden: 1
+  - color: 1
+    cell: {x: 1, y: 3}
+    hidden: 1
+  - color: 0
+    cell: {x: 2, y: 3}
+    hidden: 1
+  - color: 2
+    cell: {x: 3, y: 3}
+    hidden: 1
+  blockedCells:
+  - {x: 0, y: 4}
+  - {x: 2, y: 4}
+  - {x: 3, y: 4}
+  exitCells:
+  - {x: 1, y: 0}
+  tunnels:
+  - cell: {x: 1, y: 2}
+    spawnCell: {x: 1, y: 1}
+    queuedCars: 000000000100000000000000010000000000000001000000
