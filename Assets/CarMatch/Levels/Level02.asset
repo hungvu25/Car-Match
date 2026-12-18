@@ -13,29 +13,50 @@ MonoBehaviour:
   m_Name: Level02
   m_EditorClassIdentifier: Assembly-CSharp::CarMatch.LevelData
   order: 2
-  title: "M\xE0n 2 - 3 m\xE0u"
-  instruction: Collect three cars of the same color.
-  width: 4
-  height: 4
+  title: "Màn 2 - Tàu chắn đường"
+  instruction: "Tàu chỉ bay khi có đường trống ra cửa. Đưa tàu phía trước đi trước."
+  width: 5
+  height: 5
   cars:
   - color: 0
-    cell: {x: 0, y: 1}
+    cell: {x: 0, y: 2}
+    hidden: 0
+  - color: 2
+    cell: {x: 0, y: 3}
+    hidden: 0
   - color: 1
-    cell: {x: 1, y: 1}
+    cell: {x: 0, y: 4}
+    hidden: 0
   - color: 2
     cell: {x: 2, y: 1}
-  - color: 0
-    cell: {x: 0, y: 2}
+    hidden: 0
   - color: 1
-    cell: {x: 1, y: 2}
-  - color: 2
     cell: {x: 2, y: 2}
+    hidden: 0
   - color: 0
-    cell: {x: 0, y: 3}
-  - color: 1
-    cell: {x: 1, y: 3}
-  - color: 2
     cell: {x: 2, y: 3}
-  blockedCells: []
-  exitCells:
+    hidden: 0
+  - color: 1
+    cell: {x: 4, y: 2}
+    hidden: 0
+  - color: 2
+    cell: {x: 4, y: 3}
+    hidden: 0
+  - color: 0
+    cell: {x: 4, y: 4}
+    hidden: 0
+  voidCells:
+  - {x: 0, y: 0}
   - {x: 1, y: 0}
+  - {x: 3, y: 0}
+  - {x: 4, y: 0}
+  blockedCells:
+  - {x: 1, y: 2}
+  - {x: 1, y: 3}
+  - {x: 1, y: 4}
+  - {x: 3, y: 2}
+  - {x: 3, y: 3}
+  - {x: 3, y: 4}
+  exitCells:
+  - {x: 2, y: 0}
+  tunnels: []

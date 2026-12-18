@@ -28,8 +28,11 @@ namespace CarMatch
         [SerializeField] private FleetModels fleetModels = new FleetModels();
         private Sprite shadowSprite;
         private Texture2D shadowTexture;
-        private const string Guide = "Đưa 3 tàu cùng loại vào khay để chúng hợp nhất và biến mất.";
+        private const string Guide = "Đưa 3 tàu cùng loại vào bãi đáp để chúng hợp nhất và biến mất.";
         private GameObject generatedBoard;
+        private StationGeometry stationGeometry;
+        private HangarEnvironment hangarView;
+        private readonly MobileMapView mobileMap = new MobileMapView();
         private Texture2D whiteTexture;
         private Sprite square;
         private Material spriteMaterial;
@@ -45,24 +48,34 @@ namespace CarMatch
         private readonly Dictionary<CarDelivery, Transform> deliveryViews = new Dictionary<CarDelivery, Transform>();
         private readonly Dictionary<Transform, Vector3> trayVelocities = new Dictionary<Transform, Vector3>();
         private readonly HashSet<Vector2Int> emergingCells = new HashSet<Vector2Int>();
+        // Portrait: the 3D dock is hidden behind the tray bar, so the last leg is drawn by the HUD.
+        private sealed class MobileFlight { public CarDelivery delivery; public Sprite icon; public Vector2 from; public float start; }
+        private readonly List<MobileFlight> mobileFlights = new List<MobileFlight>();
+        private const float MobileFlightTime = .38f;
         private readonly HashSet<Transform> shaking = new HashSet<Transform>();
         private Coroutine arrivalProcessor;
         private int nextTrafficOwner;
         private bool matchingTray;
+        private float matchUiStart;
         private bool gameOver;
         private bool won;
         private bool showLevelMenu;
         private readonly List<LevelData> playableLevels = new List<LevelData>();
         private LevelNavigation navigation;
-        private Vector2 levelMenuScroll;
-        private const float HeaderHeight = 96f;
+        
+        private float HeaderHeight => FleetHud.HeaderPixels;
+        private readonly FleetHud hud = new FleetHud();
+        [Header("Sound effects")]
+        [SerializeField] private GameAudio gameAudio = new GameAudio();
         private int framedWidth;
         private int framedHeight;
+        private Rect framedSafeArea;
         private Camera framedCamera;
         private Rect originalCameraRect;
-        private string message = "Chọn tàu có đường ra ô xanh.";
+        private string message = "Chọn tàu có đường thông đến lối ra.";
         private GUIStyle markerStyle;
-        private GUIStyle messageStyle;
+        private float hudInputGuardUntil;
+        
 
         private sealed class EmergingCar
         {
@@ -73,6 +86,7 @@ namespace CarMatch
 
         private void Start()
         {
+            gameAudio.Initialize(transform);
             foreach (LevelData entry in levels)
             {
                 if (entry == null || playableLevels.Contains(entry)) continue;
@@ -113,11 +127,19 @@ namespace CarMatch
 
             generatedBoard = new GameObject("Generated Board");
             generatedBoard.transform.SetParent(transform, false);
+            stationGeometry = generatedBoard.AddComponent<StationGeometry>();
 
-            for (int y = 0; y < level.height; y++)
+            foreach (var outside in level.voidCells ?? System.Array.Empty<Vector2Int>()) occupied.Add(outside);
+            var hangar = generatedBoard.AddComponent<HangarEnvironment>();
+            hangarView = hangar;
+            bool decorated = hangar.Available;
+            if (decorated) hangar.Build(level, cellSize);
+
+            if (!decorated) for (int y = 0; y < level.height; y++)
             {
                 for (int x = 0; x < level.width; x++)
                 {
+                    if (!IsInside(new Vector2Int(x,y))) continue;
                     DrawRectangle("Cell " + x + "," + y, CellPosition(new Vector2Int(x, y)),
                         Vector2.one * (cellSize * 0.94f), new Color(0.20f, 0.26f, 0.34f), 0);
                 }
@@ -125,7 +147,7 @@ namespace CarMatch
 
             foreach (Vector2Int cell in level.exitCells)
             {
-                if (IsInside(cell)) DrawRectangle("Exit", CellPosition(cell),
+                if (!decorated && IsInside(cell)) DrawRectangle("Exit", CellPosition(cell),
                     Vector2.one * (cellSize * 0.9f), new Color(0.20f, 0.55f, 0.43f), 1);
             }
 
@@ -133,7 +155,7 @@ namespace CarMatch
             {
                 if (!IsInside(cell)) continue;
                 occupied.Add(cell);
-                DrawRectangle("Blocked", CellPosition(cell),
+                if (!decorated) DrawRectangle("Blocked", CellPosition(cell),
                     Vector2.one * (cellSize * 0.9f), new Color(0.08f, 0.10f, 0.14f), 2);
             }
 
@@ -148,7 +170,7 @@ namespace CarMatch
                 occupied.Add(tunnel.cell);
                 tunnels.Add(new TunnelState(tunnel));
                 Vector2 position = CellPosition(tunnel.cell);
-                DrawIcon("Landing pad", fleetSprites.Pad, generatedBoard.transform, position, .94f, 2);
+                stationGeometry.Pad(generatedBoard.transform, position, cellSize);
             }
 
             foreach (CarPlacement car in level.cars)
@@ -163,7 +185,7 @@ namespace CarMatch
             RefillTunnels(false);
             RevealAccessibleCars();
 
-            for (int slot = 0; slot < TrayState.Capacity; slot++)
+            if (!decorated) for (int slot = 0; slot < TrayState.Capacity; slot++)
             {
                 DrawRectangle("Tray border " + (slot + 1), TrayPosition(slot),
                     new Vector2(0.82f, 1.02f) * cellSize, new Color(0.54f, 0.62f, 0.72f), 0);
@@ -194,7 +216,12 @@ namespace CarMatch
                 oldPart.SetActive(false);
                 Destroy(oldPart);
             }
-            if (!hidden && fleetModels.Has(color))
+            if (hidden)
+            {
+                stationGeometry.Hatch(root, cellSize);
+                return;
+            }
+            if (fleetModels.Has(color))
             {
                 DrawShadow(root);
                 DrawHull(root, color);   // Last child: LiftHull animates it.
@@ -223,6 +250,7 @@ namespace CarMatch
             hull.localRotation = rotation;
             hull.localScale = Vector3.one * scale;
             hull.localPosition = Vector3.back * (hoverHeight * cellSize) - rotation * (bounds.center * scale);
+            hull.gameObject.AddComponent<ShipExhaust>().Build(bounds, fleetModels.noseAlongNegativeZ, color);
         }
 
         private void DrawShadow(Transform root)
@@ -329,6 +357,7 @@ namespace CarMatch
         {
             framedWidth = Screen.width;
             framedHeight = Screen.height;
+            framedSafeArea = Screen.safeArea;
             Camera viewCamera = Camera.main;
             if (viewCamera == null) return;
             if (framedCamera != viewCamera)
@@ -338,13 +367,25 @@ namespace CarMatch
                 originalCameraRect = viewCamera.rect;
             }
             // Reserve actual screen space for the buttons instead of covering the board.
-            float viewportHeight = Mathf.Clamp(1f - HeaderHeight / Mathf.Max(1, Screen.height), 0.1f, 1f);
-            viewCamera.rect = new Rect(0, 0, 1, viewportHeight);
-            viewCamera.backgroundColor = new Color(0.09f, 0.13f, 0.20f);
+            float bottomInset = FleetHud.FooterPixels / Mathf.Max(1, Screen.height);
+            float viewportHeight = Mathf.Clamp(1f - (HeaderHeight + FleetHud.FooterPixels) / Mathf.Max(1, Screen.height), 0.1f, 1f);
+            viewCamera.rect = new Rect(0, bottomInset, 1, viewportHeight);
+            viewCamera.backgroundColor = FleetHud.MapBackground;
             viewCamera.clearFlags = CameraClearFlags.SolidColor;
+            if(hangarView!=null) hangarView.SetDockVisible(!FleetHud.Portrait);
+            foreach(var entry in deliveryViews) if(entry.Key.Arrived) SetDockShipVisible(entry.Value);
+            if(generatedBoard!=null)
+                foreach(Transform part in generatedBoard.transform)
+                    if(part.name.StartsWith("Tray border") || part.name.StartsWith("Tray slot"))
+                        part.gameObject.SetActive(!FleetHud.Portrait);
+            if(FleetHud.Portrait)
+            {
+                mobileMap.Configure(viewCamera, transform, level.width, level.height, cellSize);
+                return;
+            }
             float top = level.height * cellSize * 0.5f + cellSize * 0.7f;
             float bottom = TrayPosition(0).y - cellSize * 0.9f;
-            float halfWidth = (Mathf.Max(level.width, 6.5f) * 0.5f + 0.5f) * cellSize;
+            float halfWidth = (Mathf.Max(level.width, 6.8f) * 0.5f + 0.7f) * cellSize;
             if (perspectiveView)
             {
                 FitPerspective(viewCamera, top, bottom, halfWidth);
@@ -415,17 +456,22 @@ namespace CarMatch
 
         private void Update()
         {
-            if (generatedBoard != null && (framedWidth != Screen.width || framedHeight != Screen.height)) FitCamera();
+            if (generatedBoard != null && (framedWidth != Screen.width || framedHeight != Screen.height || framedSafeArea != Screen.safeArea)) FitCamera();
             ReflowParkedCars();
-            if (level == null || generatedBoard == null || gameOver || showLevelMenu) return;
+            if (level == null || generatedBoard == null || gameOver || showLevelMenu || Time.unscaledTime < hudInputGuardUntil)
+            { mobileMap.CancelGesture(); return; }
 
             Vector2 screenPosition;
-            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            if(FleetHud.Portrait)
+            {
+                if(!mobileMap.ReadTap(out screenPosition)) return;
+            }
+            else if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
                 screenPosition = Touchscreen.current.primaryTouch.position.ReadValue();
             else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 screenPosition = Mouse.current.position.ReadValue();
             else return;
-            if (screenPosition.y >= Screen.height - HeaderHeight) return;
+            if (screenPosition.y >= Screen.height - HeaderHeight || screenPosition.y < FleetHud.FooterPixels) return;
 
             Camera viewCamera = Camera.main;
             if (viewCamera == null) return;
@@ -463,15 +509,17 @@ namespace CarMatch
             List<Vector2Int> path = BoardPathfinder.FindPath(level.width, level.height, cell, occupied, level.exitCells);
             if (path == null)
             {
-                message = "Đường ra ô xanh đang bị chặn.";
+                message = "Đường đến lối ra đang bị chặn.";
                 StartCoroutine(ShowBlocked(car));
                 return false;
             }
             if (!tray.TryReserve(carColors[cell], out CarDelivery delivery))
             {
-                message = "Khay đã giữ đủ 7 chỗ. Chờ tàu hợp nhất xong để chọn tiếp.";
+                message = "Bãi đáp đã giữ đủ 7 chỗ. Chờ tàu hợp nhất xong để chọn tiếp.";
                 return false;
             }
+
+            gameAudio.Selection();
 
             // Release the board logically now. Traffic reservations keep the visible convoy spaced.
             carViews.Remove(cell);
@@ -563,7 +611,13 @@ namespace CarMatch
 
         private IEnumerator DriveToTray(CarDelivery delivery, Transform car, List<Vector2Int> path, int owner)
         {
+            SetExhaust(car, true);
             yield return TravelRoad(car, path, owner);
+            if (FleetHud.Portrait)
+            {
+                yield return FlyToMobileTray(delivery, car, path, owner);
+                yield break;
+            }
             Vector3 origin = car.localPosition;
             Vector3 outward = (Vector3)(CellPosition(path[path.Count - 1]) - CellPosition(path[path.Count - 2]));
             Vector3 firstControl = origin + outward.normalized * (cellSize * 0.55f);
@@ -603,11 +657,45 @@ namespace CarMatch
             car.localRotation = Quaternion.identity;
             traffic.Release(owner, path[path.Count - 1]);
             roadCars.Remove(owner);
+            SetExhaust(car, false);
+            SetDockShipVisible(car);
+            tray.MarkArrived(delivery);
+        }
+
+        // Hands the ship from the map to the fixed tray bar: hide the 3D ship where it leaves the map view,
+        // then the HUD draws it flying into its slot. Arrival (and so matching) waits for the flight.
+        private IEnumerator FlyToMobileTray(CarDelivery delivery, Transform car, List<Vector2Int> path, int owner)
+        {
+            Camera viewCamera = Camera.main;
+            Vector2 from = new Vector2(Screen.width * .5f, Screen.height * .5f);
+            if (viewCamera != null)
+            {
+                Vector3 screen = viewCamera.WorldToScreenPoint(car.position);
+                Rect view = viewCamera.pixelRect;
+                from = new Vector2(Mathf.Clamp(screen.x, view.xMin, view.xMax), Screen.height - Mathf.Clamp(screen.y, view.yMin, view.yMax));
+            }
+            traffic.Release(owner, path[path.Count - 1]);
+            roadCars.Remove(owner);
+            int slot = tray.SlotOf(delivery);
+            if (slot >= 0) car.localPosition = TrayPosition(slot);
+            car.localRotation = Quaternion.identity;
+            SetDockShipVisible(car);
+            var flight = new MobileFlight { delivery = delivery, icon = fleetSprites.Ship(delivery.Color), from = from, start = Time.time };
+            mobileFlights.Add(flight);
+            while (Time.time - flight.start < MobileFlightTime)
+            {
+                if (tray.SlotOf(delivery) < 0) { mobileFlights.Remove(flight); yield break; }
+                yield return null;
+            }
+            mobileFlights.Remove(flight);
+            if (tray.SlotOf(delivery) >= 0) car.localPosition = TrayPosition(tray.SlotOf(delivery));
+            SetExhaust(car, false);
             tray.MarkArrived(delivery);
         }
 
         private IEnumerator EmergeFromTunnel(EmergingCar emerging)
         {
+            SetExhaust(emerging.view, true);
             var path = new List<Vector2Int> { emerging.origin, emerging.destination };
             int owner = RegisterTraffic(emerging.view, path);
             yield return TravelRoad(emerging.view, path, owner, true);
@@ -616,6 +704,19 @@ namespace CarMatch
             roadCars.Remove(owner);
             emergingCells.Remove(emerging.destination);
             emerging.view.localRotation = Quaternion.identity;
+            SetExhaust(emerging.view, false);
+        }
+
+        private static void SetDockShipVisible(Transform ship)
+        {
+            foreach(var renderer in ship.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled=!FleetHud.Portrait;
+        }
+
+        private static void SetExhaust(Transform ship, bool burning)
+        {
+            var exhaust = ship.GetComponentInChildren<ShipExhaust>();
+            if (exhaust != null) exhaust.SetBurning(burning);
         }
 
         private IEnumerator ShowBlocked(Transform car)
@@ -656,28 +757,32 @@ namespace CarMatch
 
         private void EvaluateEndOfTurn()
         {
+            if (gameOver) return;
             if (tray.IsFull)
             {
                 gameOver = true;
-                message = "Khay đã đầy. Bấm Chơi lại để thử lại.";
+                message = "Bãi đáp đã đầy. Bấm Chơi lại để thử lại.";
+                gameAudio.Defeat();
             }
             else if (carViews.Count == 0 && !HasQueuedCars() && tray.IsEmpty)
             {
                 gameOver = true;
                 won = true;
                 message = "Bạn thắng! Tất cả tàu đã hợp nhất.";
+                gameAudio.Victory();
             }
             else if (carViews.Count == 0 && !HasQueuedCars() && tray.PendingCount == 0 && !tray.MatchPending)
             {
                 gameOver = true;
                 message = "Không còn tàu để ghép đủ bộ ba. Bấm Chơi lại.";
+                gameAudio.Defeat();
             }
         }
 
         private void RefreshTurnMessage()
         {
             message = matchingTray ? "Đang hợp nhất ba tàu… Bạn có thể chọn tiếp." :
-                "Khay: " + tray.Count + "/7 | Đang về: " + tray.PendingCount + " | Có thể bấm liên tiếp";
+                "Bãi đáp: " + tray.Count + "/7 | Đang về: " + tray.PendingCount + " | Có thể bấm liên tiếp";
         }
 
         private void ReflowParkedCars()
@@ -699,6 +804,7 @@ namespace CarMatch
 
         private IEnumerator AnimateMatch(int[] matches)
         {
+            matchUiStart=Time.time;
             message = "Ba tàu cùng loại đang hợp nhất!";
             var grouped = new List<Transform>();
             for (int i = 0; i < trayViews.Count; i++)
@@ -711,6 +817,7 @@ namespace CarMatch
             // Gather beside the first matching car, keeping other colors in their order.
             yield return SlideTray(grouped);
             yield return new WaitForSeconds(0.06f);
+            gameAudio.Match();
             for (float elapsed = 0; elapsed < 0.18f; elapsed += Time.deltaTime)
             {
                 float t = elapsed / 0.18f;
@@ -749,39 +856,72 @@ namespace CarMatch
 
         private void OnGUI()
         {
+            GameFont.Apply();
             if (generatedBoard != null) DrawBoardMarkers();
-            // The camera viewport excludes the header, so repaint its entire background.
-            Color previousColor = GUI.color;
-            GUI.color = new Color(.055f, .09f, .16f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, HeaderHeight), Texture2D.whiteTexture);
-            GUI.color = previousColor;
-            string title = navigation != null && navigation.Count > 0 && level != null
-                ? (navigation.CurrentIndex + 1) + "/" + navigation.Count + " - " + DisplayTitle(level)
-                : "Hạm đội";
-            GUI.Label(new Rect(12, 10, Mathf.Max(40, Screen.width - 246), 30), title);
-
-            bool previousEnabled = GUI.enabled;
-            GUI.enabled = navigation != null && navigation.Count > 0;
-            if (GUI.Button(new Rect(Screen.width - 224, 8, 104, 34), "Chọn màn"))
-                showLevelMenu = !showLevelMenu;
-            if (GUI.Button(new Rect(Screen.width - 112, 8, 100, 34), "Chơi lại")) RestartLevel();
-            GUI.enabled = previousEnabled;
-
-            if (messageStyle == null) messageStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
-            GUI.Label(new Rect(12, 42, Mathf.Max(80, Screen.width - (won ? 140 : 24)), 54), message, messageStyle);
-            if (won && navigation != null)
+            int queued = 0;
+            foreach (var tunnel in tunnels) queued += tunnel.Remaining;
+            int flying = 0;
+            foreach (var delivery in tray.Slots) if (!delivery.Arrived) flying++;
+            var state = new FleetHud.State {
+                levelIndex = navigation == null ? 0 : navigation.CurrentIndex,
+                levelCount = playableLevels.Count, title = level == null ? "Hạm đội" : DisplayTitle(level),
+                occupied = tray.ReservedCount, pending = flying, boardCount = carViews.Count, queued = queued,
+                message = message, menu = showLevelMenu, ended = gameOver, won = won,
+                hasNext = navigation != null && navigation.HasNext, merging = matchingTray, soundEnabled = gameAudio.Enabled
+            };
+            state.zoom = mobileMap.Zoom;
+            state.matchAge = Time.time-matchUiStart;
+            if(FleetHud.Portrait)
             {
-                if (navigation.HasNext)
+                state.dockIcons = new Sprite[tray.Slots.Count];
+                state.dockArrived = new bool[tray.Slots.Count];
+                state.dockMatching = new bool[tray.Slots.Count];
+                for(int i=0;i<tray.Slots.Count;i++)
                 {
-                    if (GUI.Button(new Rect(Screen.width - 112, 50, 100, 34), "Màn tiếp"))
-                    {
-                        if (navigation.TryAdvance(won)) LoadLevel(navigation.CurrentIndex);
-                    }
+                    state.dockIcons[i]=fleetSprites.Ship(tray.Slots[i].Color);
+                    state.dockArrived[i]=tray.Slots[i].Arrived;
+                    foreach(var match in tray.PendingMatch)
+                        if(match==tray.Slots[i]) state.dockMatching[i]=true;
                 }
-                else GUI.Label(new Rect(12, 69, Screen.width - 24, 24), "Đã hoàn thành tất cả màn trong danh sách!");
+                int flights = mobileFlights.Count;
+                state.flyIcons = new Sprite[flights];
+                state.flyFrom = new Vector2[flights];
+                state.flySlot = new int[flights];
+                state.flyProgress = new float[flights];
+                for(int i=0;i<flights;i++)
+                {
+                    MobileFlight flight = mobileFlights[i];
+                    state.flyIcons[i] = flight.icon;
+                    state.flyFrom[i] = flight.from;
+                    state.flySlot[i] = Mathf.Max(0, tray.SlotOf(flight.delivery));
+                    state.flyProgress[i] = (Time.time - flight.start) / MobileFlightTime;
+                }
             }
-
-            if (showLevelMenu) DrawLevelMenu();
+            state.names = new string[playableLevels.Count];
+            state.descriptions = new string[playableLevels.Count];
+            for(int i=0; i<playableLevels.Count; i++)
+            {
+                LevelData entry = playableLevels[i];
+                state.names[i] = DisplayTitle(entry);
+                bool pad = entry.tunnels != null && entry.tunnels.Length > 0;
+                bool hatch = System.Array.Exists(entry.cars, ship => ship.hidden);
+                state.descriptions[i] = pad && hatch ? "Trạm tiếp viện + khoang chứa" : pad ? "Điều phối tàu từ trạm tiếp viện" :
+                    hatch ? "Mở đường đến khoang chứa" : "Tìm đường và hợp nhất bộ ba";
+            }
+            FleetHud.Action hudAction = hud.Draw(state);
+            // A HUD button (e.g. picking a level) must not also land on the map below it.
+            if (hudAction != FleetHud.Action.None) hudInputGuardUntil = Time.unscaledTime + 0.25f;
+            switch(hudAction)
+            {
+                case FleetHud.Action.Sound: gameAudio.Toggle(); break;
+                case FleetHud.Action.Levels: showLevelMenu = true; break;
+                case FleetHud.Action.Close: showLevelMenu = false; break;
+                case FleetHud.Action.Restart: RestartLevel(); break;
+                case FleetHud.Action.Next:
+                    if(navigation != null && navigation.TryAdvance(won)) LoadLevel(navigation.CurrentIndex);
+                    break;
+                case FleetHud.Action.Select: LoadLevel(state.selected); break;
+            }
         }
 
         private void DrawBoardMarkers()
@@ -796,43 +936,19 @@ namespace CarMatch
                 markerStyle.fontStyle = FontStyle.Bold;
                 markerStyle.normal.textColor = Color.white;
             }
-            foreach (Vector2Int cell in hiddenCars) DrawMarker(viewCamera, cell, "?", 0);
-            foreach (TunnelState tunnel in tunnels) DrawMarker(viewCamera, tunnel.Cell, tunnel.Remaining.ToString(), 0);
+            foreach (Vector2Int cell in hiddenCars) DrawMarker(viewCamera, cell, "?", 0, .23f);
+            foreach (TunnelState tunnel in tunnels) DrawMarker(viewCamera, tunnel.Cell, tunnel.Remaining.ToString(), 0, .18f);
         }
 
-        private void DrawMarker(Camera viewCamera, Vector2Int cell, string label, float offset)
+        private void DrawMarker(Camera viewCamera, Vector2Int cell, string label, float offset, float height = 0)
         {
             Vector2 local = CellPosition(cell) + Vector2.up * (cellSize * offset);
-            Vector3 screen = viewCamera.WorldToScreenPoint(transform.TransformPoint(local));
-            Vector3 edge = viewCamera.WorldToScreenPoint(transform.TransformPoint(local + Vector2.right * cellSize));
+            Vector3 screen = viewCamera.WorldToScreenPoint(transform.TransformPoint((Vector3)local + Vector3.back * (height * cellSize)));
+            Vector3 edge = viewCamera.WorldToScreenPoint(transform.TransformPoint((Vector3)(local + Vector2.right * cellSize) + Vector3.back * (height * cellSize)));
             float size = Mathf.Abs(edge.x - screen.x);
             markerStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(size * 0.4f), 9, 36);
-            if (screen.z > 0 && Screen.height - screen.y > HeaderHeight)
+            if (screen.z > 0 && viewCamera.pixelRect.Contains(new Vector2(screen.x,screen.y)))
                 GUI.Label(new Rect(screen.x - size * 0.5f, Screen.height - screen.y - size * 0.5f, size, size), label, markerStyle);
-        }
-
-        private void DrawLevelMenu()
-        {
-            float width = Mathf.Min(480, Screen.width - 24);
-            float height = Mathf.Min(420, Screen.height - HeaderHeight - 12);
-            float left = (Screen.width - width) * 0.5f;
-            float top = HeaderHeight + 6;
-            GUI.Box(new Rect(left, top, width, height), GUIContent.none);
-            GUI.Label(new Rect(left + 12, top + 10, width - 100, 28), "Chọn màn để bắt đầu lại màn đó");
-            if (GUI.Button(new Rect(left + width - 76, top + 8, 64, 28), "Đóng")) showLevelMenu = false;
-
-            int selected = -1;
-            levelMenuScroll = GUI.BeginScrollView(
-                new Rect(left + 12, top + 44, width - 24, Mathf.Max(24, height - 56)),
-                levelMenuScroll, new Rect(0, 0, width - 48, playableLevels.Count * 48));
-            for (int i = 0; i < playableLevels.Count; i++)
-            {
-                string label = (i + 1) + ". " + DisplayTitle(playableLevels[i]);
-                if (navigation.CurrentIndex == i) label += " (đang chọn)";
-                if (GUI.Button(new Rect(0, i * 48, width - 52, 40), label)) selected = i;
-            }
-            GUI.EndScrollView();
-            if (selected >= 0) LoadLevel(selected);
         }
 
         private void RestartLevel()
@@ -844,6 +960,9 @@ namespace CarMatch
         {
             if (navigation == null || !navigation.TrySelect(index)) return;
 
+            mobileMap.Reset();
+            gameAudio.Stop();
+            gameAudio.ClearCounters();
             StopAllCoroutines();
             ReleaseGraphics();
             carViews.Clear();
@@ -858,6 +977,7 @@ namespace CarMatch
             deliveryViews.Clear();
             trayVelocities.Clear();
             emergingCells.Clear();
+            mobileFlights.Clear();
             shaking.Clear();
             arrivalProcessor = null;
             nextTrafficOwner = 0;
@@ -867,14 +987,16 @@ namespace CarMatch
             showLevelMenu = false;
             level = playableLevels[index];
             message = Guide;
-            if (level.tunnels != null && level.tunnels.Length > 0) message += " Số trên bãi đáp là số tàu còn chờ đáp.";
+            if (level.tunnels != null && level.tunnels.Length > 0) message += " Số trên trạm tiếp viện là số tàu còn chờ tiếp viện.";
             else if (System.Array.Exists(level.cars, c => c.hidden)) message += " Khoang ? mở khi có đường ra.";
+            else if (level.blockedCells != null && level.blockedCells.Length > 0) message += " Tàu bị chắn chưa bay được: đưa tàu phía trước đi trước.";
             BuildLevel();
         }
 
         private bool IsInside(Vector2Int cell)
         {
-            return cell.x >= 0 && cell.x < level.width && cell.y >= 0 && cell.y < level.height;
+            return cell.x >= 0 && cell.x < level.width && cell.y >= 0 && cell.y < level.height &&
+                System.Array.IndexOf(level.voidCells ?? System.Array.Empty<Vector2Int>(), cell) < 0;
         }
 
         private Vector2 CellPosition(Vector2Int cell)
@@ -902,16 +1024,18 @@ namespace CarMatch
             switch (data.name)
             {
                 case "Level01": return "Khởi hành";
-                case "Level02": return "Ba loại tàu";
-                case "Level03_Tunnel": return "Bãi đáp";
+                case "Level02": return "Tàu chắn đường";
+                case "Level03_Tunnel": return "Trạm tiếp viện";
                 case "Level04_Mystery": return "Khoang chứa";
-                case "Level05_Combined": return "Bãi đáp và khoang chứa";
+                case "Level05_Combined": return "Trạm tiếp viện và khoang chứa";
                 default: return data.title;
             }
         }
 
         private void OnDestroy()
         {
+            gameAudio.Stop();
+            hud.Dispose();
             fleetSprites.Release();
             fleetModels.Release();
             if (shadowSprite != null) Destroy(shadowSprite);

@@ -13,48 +13,142 @@ MonoBehaviour:
   m_Name: Level04_Mystery
   m_EditorClassIdentifier: Assembly-CSharp::CarMatch.LevelData
   order: 4
-  title: "Màn 4 - Hộp mù"
-  instruction: "Hộp ? tự lộ màu khi có đường ra. Mở đường rồi tính bộ ba tiếp theo."
-  width: 4
-  height: 4
+  title: "Màn 4 - Khoang chứa"
+  instruction: "Mỗi dãy chỉ lấy được tàu ngoài cùng. Tính thứ tự mở các dãy để bãi đáp không đầy."
+  width: 9
+  height: 8
   cars:
+  - color: 4
+    cell: {x: 0, y: 2}
+    hidden: 0
   - color: 0
-    cell: {x: 0, y: 1}
+    cell: {x: 0, y: 3}
     hidden: 0
-  - color: 1
-    cell: {x: 1, y: 1}
+  - color: 4
+    cell: {x: 0, y: 4}
     hidden: 0
+  - color: 3
+    cell: {x: 0, y: 5}
+    hidden: 0
+  - color: 0
+    cell: {x: 0, y: 6}
+    hidden: 1
+  - color: 3
+    cell: {x: 0, y: 7}
+    hidden: 1
   - color: 2
     cell: {x: 2, y: 1}
     hidden: 0
+  - color: 1
+    cell: {x: 2, y: 2}
+    hidden: 0
   - color: 3
-    cell: {x: 3, y: 1}
+    cell: {x: 2, y: 3}
+    hidden: 0
+  - color: 2
+    cell: {x: 2, y: 4}
+    hidden: 0
+  - color: 1
+    cell: {x: 2, y: 5}
     hidden: 0
   - color: 0
-    cell: {x: 0, y: 2}
-    hidden: 1
-  - color: 1
-    cell: {x: 1, y: 2}
-    hidden: 1
-  - color: 2
-    cell: {x: 2, y: 2}
-    hidden: 1
-  - color: 3
-    cell: {x: 3, y: 2}
+    cell: {x: 2, y: 6}
     hidden: 1
   - color: 0
-    cell: {x: 0, y: 3}
-    hidden: 1
-  - color: 1
-    cell: {x: 1, y: 3}
-    hidden: 1
-  - color: 2
-    cell: {x: 2, y: 3}
+    cell: {x: 2, y: 7}
     hidden: 1
   - color: 3
-    cell: {x: 3, y: 3}
+    cell: {x: 4, y: 2}
+    hidden: 0
+  - color: 0
+    cell: {x: 4, y: 3}
+    hidden: 0
+  - color: 4
+    cell: {x: 4, y: 4}
+    hidden: 0
+  - color: 0
+    cell: {x: 4, y: 5}
     hidden: 1
-  blockedCells: []
-  exitCells:
+  - color: 2
+    cell: {x: 4, y: 6}
+    hidden: 1
+  - color: 1
+    cell: {x: 4, y: 7}
+    hidden: 1
+  - color: 4
+    cell: {x: 6, y: 1}
+    hidden: 0
+  - color: 1
+    cell: {x: 6, y: 2}
+    hidden: 0
+  - color: 0
+    cell: {x: 6, y: 3}
+    hidden: 0
+  - color: 2
+    cell: {x: 6, y: 4}
+    hidden: 0
+  - color: 3
+    cell: {x: 6, y: 5}
+    hidden: 0
+  - color: 4
+    cell: {x: 6, y: 6}
+    hidden: 1
+  - color: 0
+    cell: {x: 6, y: 7}
+    hidden: 1
+  - color: 2
+    cell: {x: 8, y: 1}
+    hidden: 0
+  - color: 3
+    cell: {x: 8, y: 2}
+    hidden: 0
+  - color: 1
+    cell: {x: 8, y: 3}
+    hidden: 0
+  - color: 0
+    cell: {x: 8, y: 4}
+    hidden: 0
+  - color: 4
+    cell: {x: 8, y: 5}
+    hidden: 0
+  - color: 1
+    cell: {x: 8, y: 6}
+    hidden: 1
+  - color: 2
+    cell: {x: 8, y: 7}
+    hidden: 1
+  voidCells:
+  - {x: 0, y: 0}
   - {x: 1, y: 0}
+  - {x: 2, y: 0}
+  - {x: 6, y: 0}
+  - {x: 7, y: 0}
+  - {x: 8, y: 0}
+  blockedCells:
+  - {x: 1, y: 2}
+  - {x: 1, y: 3}
+  - {x: 1, y: 4}
+  - {x: 1, y: 5}
+  - {x: 1, y: 6}
+  - {x: 3, y: 0}
+  - {x: 3, y: 2}
+  - {x: 3, y: 3}
+  - {x: 3, y: 4}
+  - {x: 3, y: 5}
+  - {x: 3, y: 6}
+  - {x: 3, y: 7}
+  - {x: 5, y: 0}
+  - {x: 5, y: 2}
+  - {x: 5, y: 3}
+  - {x: 5, y: 4}
+  - {x: 5, y: 5}
+  - {x: 5, y: 6}
+  - {x: 5, y: 7}
+  - {x: 7, y: 2}
+  - {x: 7, y: 3}
+  - {x: 7, y: 4}
+  - {x: 7, y: 5}
+  - {x: 7, y: 6}
+  exitCells:
+  - {x: 4, y: 0}
   tunnels: []

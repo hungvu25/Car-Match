@@ -47,6 +47,9 @@ namespace CarMatch
         [Tooltip("Cells occupied by cars at the start of the level.")]
         public CarPlacement[] cars = Array.Empty<CarPlacement>();
 
+        [Tooltip("Cells outside the floor plan. No floor, no ship, no travel. Empty keeps legacy rectangular levels.")]
+        public Vector2Int[] voidCells = Array.Empty<Vector2Int>();
+
         [Tooltip("Cells that cars cannot travel through.")]
         public Vector2Int[] blockedCells = Array.Empty<Vector2Int>();
 

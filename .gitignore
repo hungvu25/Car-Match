@@ -118,3 +118,7 @@ InitTestScene*.unity*
 /Assets/StarSparrow.meta
 /Assets/CarMatch/Resources/StarSparrow/
 /Assets/CarMatch/Resources/StarSparrow.meta
+
+# Unity crash-recovery scenes
+/Assets/_Recovery/
+/Assets/_Recovery.meta

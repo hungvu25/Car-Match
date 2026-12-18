@@ -13,27 +13,111 @@ MonoBehaviour:
   m_Name: Level03_Tunnel
   m_EditorClassIdentifier: Assembly-CSharp::CarMatch.LevelData
   order: 3
-  title: "Màn 3 - Cổng xe"
-  instruction: "Lấy xe trước cửa hầm để xe tiếp theo đi ra. Con số là số xe còn bên trong."
-  width: 4
-  height: 4
+  title: "Màn 3 - Trạm tiếp viện"
+  instruction: "Trạm tiếp viện nhả tàu chưa biết loại mỗi khi ô trước nó trống. Chừa chỗ trong bãi đáp trước khi rút tàu từ trạm."
+  width: 9
+  height: 7
   cars:
+  - color: 3
+    cell: {x: 0, y: 2}
+    hidden: 0
   - color: 1
+    cell: {x: 0, y: 3}
+    hidden: 0
+  - color: 2
+    cell: {x: 0, y: 5}
+    hidden: 0
+  - color: 2
+    cell: {x: 1, y: 1}
+    hidden: 0
+  - color: 0
     cell: {x: 1, y: 2}
     hidden: 0
   - color: 0
-    cell: {x: 0, y: 1}
+    cell: {x: 1, y: 5}
     hidden: 0
   - color: 0
     cell: {x: 2, y: 1}
     hidden: 0
-  - color: 1
-    cell: {x: 0, y: 2}
+  - color: 0
+    cell: {x: 2, y: 5}
     hidden: 0
-  blockedCells: []
-  exitCells:
+  - color: 2
+    cell: {x: 2, y: 6}
+    hidden: 0
+  - color: 4
+    cell: {x: 3, y: 2}
+    hidden: 0
+  - color: 1
+    cell: {x: 3, y: 3}
+    hidden: 0
+  - color: 1
+    cell: {x: 4, y: 3}
+    hidden: 0
+  - color: 3
+    cell: {x: 5, y: 2}
+    hidden: 0
+  - color: 4
+    cell: {x: 5, y: 3}
+    hidden: 0
+  - color: 4
+    cell: {x: 6, y: 1}
+    hidden: 0
+  - color: 2
+    cell: {x: 6, y: 5}
+    hidden: 0
+  - color: 1
+    cell: {x: 6, y: 6}
+    hidden: 0
+  - color: 2
+    cell: {x: 7, y: 1}
+    hidden: 0
+  - color: 0
+    cell: {x: 7, y: 2}
+    hidden: 0
+  - color: 3
+    cell: {x: 7, y: 5}
+    hidden: 0
+  - color: 3
+    cell: {x: 7, y: 6}
+    hidden: 0
+  - color: 4
+    cell: {x: 8, y: 2}
+    hidden: 0
+  - color: 2
+    cell: {x: 8, y: 3}
+    hidden: 0
+  - color: 1
+    cell: {x: 8, y: 5}
+    hidden: 0
+  voidCells:
+  - {x: 0, y: 0}
+  - {x: 0, y: 1}
+  - {x: 0, y: 6}
   - {x: 1, y: 0}
+  - {x: 2, y: 0}
+  - {x: 6, y: 0}
+  - {x: 7, y: 0}
+  - {x: 8, y: 0}
+  - {x: 8, y: 1}
+  - {x: 8, y: 6}
+  blockedCells:
+  - {x: 1, y: 3}
+  - {x: 1, y: 4}
+  - {x: 2, y: 2}
+  - {x: 2, y: 3}
+  - {x: 3, y: 0}
+  - {x: 3, y: 5}
+  - {x: 4, y: 5}
+  - {x: 5, y: 0}
+  - {x: 5, y: 5}
+  - {x: 6, y: 2}
+  - {x: 6, y: 3}
+  - {x: 7, y: 3}
+  - {x: 7, y: 4}
+  exitCells:
+  - {x: 4, y: 0}
   tunnels:
-  - cell: {x: 1, y: 3}
-    spawnCell: {x: 1, y: 2}
-    queuedCars: 0000000001000000
+  - cell: {x: 4, y: 4}
+    spawnCell: {x: 4, y: 3}
+    queuedCars: 040000000300000004000000000000000100000003000000
